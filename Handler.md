@@ -12,7 +12,7 @@ bundle.putString("msg","我可以")
 private lateinit var handler:Handler  
 var message = handler.obtainMessage()
 message.data = bundle
-message.what = 0x11
+message.what = 123
 handler.sendMessage(message)
 
 //receive data
@@ -20,7 +20,7 @@ handler.sendMessage(message)
 object :Handler(){
     override fun handleMessage(msg: Message){
         super.handleMessage(msg)
-        if (msg.what == 0x11){
+        if (msg.what == 123){
         }
     }
 }
@@ -41,7 +41,7 @@ companion object {
             override fun handleMessage(msg: Message?) {
                 super.handleMessage(msg)
                 when (msg?.what) {
-                    0x11 -> {
+                    123 -> {
 
                     }
                 }
