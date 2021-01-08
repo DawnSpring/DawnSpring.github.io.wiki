@@ -42,7 +42,8 @@ companion object {
                 super.handleMessage(msg)
                 when (msg?.what) {
                     123 -> {
-
+                       var bundle = msg.data
+                       var data = bundle.getString("msg")
                     }
                 }
             }
