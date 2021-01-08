@@ -232,6 +232,115 @@ public static void loop() {
     }
 }
 ```
+### 3) MessageQuene
+```
+public final class MessageQueue {
+ 
+//供native代码使用
+@SuppressWarnings("unused")
+private long mPtr;
+ 
+//交给native层来处理的核心方法
+private native static long nativeInit();
+private native static void nativeDestroy(long ptr);
+private native void nativePollOnce(long ptr, int timeoutMillis); //阻塞操作
+private native static void nativeWake(long ptr);
+private native static boolean nativeIsPolling(long ptr);
+private native static void nativeSetFileDescriptorEvents(long ptr, int fd, int events);
+ 
+Message mMessages;
+ 
+//消息队列是否可以退出
+private final boolean mQuitAllowed;
+ 
+ 
+//构造方法
+MessageQueue(boolean quitAllowed) {
+        mQuitAllowed = quitAllowed;
+        mPtr = nativeInit();  //通过native方法初始化消息队列，其中mPtr是供native代码使用
+
+}
+```
+a) next 方法
+```
+//不停提取下一条message
+Message next() {
+    final long ptr = mPtr;
+    //判断是否退出消息循环
+    if (ptr == 0) {
+        return null;
+    }
+    int pendingIdleHandlerCount = -1; 
+    //代表下一个消息到来前，还需要等待的时长
+    int nextPollTimeoutMillis = 0;
+    for (;;) {
+        if (nextPollTimeoutMillis != 0) {
+            Binder.flushPendingCommands();
+        }
+        //native层阻塞cpu。如果被阻塞，唤醒事件队列
+        nativePollOnce(ptr, nextPollTimeoutMillis);
+        synchronized (this) {
+            final long now = SystemClock.uptimeMillis();        
+            Message prevMsg = null;
+            Message msg = mMessages;
+ 
+            //如果当前消息是异步消息,都将赋值给prevMsg，过滤掉,直到取到了非异步消息
+            if (msg != null && msg.target == null) {
+              do {
+                    prevMsg = msg;
+                    msg = msg.next;
+              } while (msg != null && !msg.isAsynchronous()); 
+            }
+            //获取到了非异步消息
+            if (msg != null) {
+                //任务执行时间大于现在的时间
+                if (now < msg.when) {
+                //设置下一次轮询的超时时长
+        nextPollTimeoutMillis = (int) Math.min(msg.when - now, Integer.MAX_VALUE);
+                } else {
+                    mBlocked = false;//指定为非阻塞任务
+                    if (prevMsg != null) {
+                        prevMsg.next = msg.next;
+                    } else {
+                        mMessages = msg.next;
+                    }
+                    msg.next = null;
+                    //设置消息的使用状态，即flags |= FLAG_IN_USE
+                    msg.markInUse();
+                    return msg;   //成功地获取MessageQueue中的下一条即将要执行的消息
+                }
+            } else {
+                //表示消息队列中无消息，会一直等待下去
+                nextPollTimeoutMillis = -1;
+            }
+            ......
+            //IdleHandler为发现线程何时阻塞的回调接口
+        for (int i = 0; i < pendingIdleHandlerCount; i++) {
+            final IdleHandler idler = mPendingIdleHandlers[i];
+            mPendingIdleHandlers[i] = null; //去除handler引用
+            boolean keep = false;
+ 
+        //queueIdle返回true会被空闲的处理器处理，false就会被移走
+            try {
+                keep = idler.queueIdle();  //idle时执行的方法
+            } catch (Throwable t) {
+                Log.wtf(TAG, "IdleHandler threw exception", t);
+            }
+            if (!keep) {
+                synchronized (this) {
+                    mIdleHandlers.remove(idler);  //被移走
+                }
+            }
+        }
+        //重置idle handler个数为0，保证不会再次重复运行
+        pendingIdleHandlerCount = 0;
+        nextPollTimeoutMillis = 0;
+    }
+}
+```
+_next()方法中,做了异步Message消息的判断,特殊的是这个Message没有设置target，即msg.target为null_
+b)
+
 
 
 
