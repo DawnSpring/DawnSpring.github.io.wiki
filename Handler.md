@@ -606,8 +606,76 @@ if (mAsynchronous) {
      msg.setAsynchronous(true);
 
 ```
+c) 消息的移除--都会调用消息队列中的移除方法
+```
+public final void removeCallbacks(Runnable r){
+        mQueue.removeMessages(this, r, null);
+}
+ 
+ 
+public final void removeCallbacks(Runnable r, Object token){
+        mQueue.removeMessages(this, r, token);
+}
+ 
+ 
+public final void removeMessages(int what) {
+        mQueue.removeMessages(this, what, null);
+}
+ 
+ 
+public final void removeMessages(int what, Object object) {
+        mQueue.removeMessages(this, what, object);
+}
+ 
+ 
+public final void removeCallbacksAndMessages(Object token) {
+        mQueue.removeCallbacksAndMessages(this, token);
+}
+```
+d)handleMessage（处理消息）和 dispatchMessage(分发消息)
+```
+//处理消息
+    public void handleMessage(Message msg) {
+    }
+    
+    //分发消息
+    public void dispatchMessage(Message msg) {
+        if (msg.callback != null) {
+ 
+            //当Message存在回调方法，回调方法msg.callback.run()
+            handleCallback(msg);
+        } else {
+ 
+            //当Handler存在Callback成员变量时，回调方法mCallback.handleMessage()；
+            if (mCallback != null) {
+                if (mCallback.handleMessage(msg)) {
+                    return;
+                }
+            }
+ 
+            //Handler子类通过覆写该方法来完成具体的逻辑
+            handleMessage(msg);
+        }
+}
+```
+优先级：
+
+Message的回调方法>Handler的回调方法>Handler的默认方法
 
 
+参考：
+
+handler发送异步消息：https://blog.csdn.net/cdecde111/article/details/54670136
+
+https://blog.csdn.net/woshiluoye9/article/details/72544764
+
+http://gityuan.com/2015/12/26/handler-message-framework/
+
+https://blog.csdn.net/iispring/article/details/47180325
+
+https://blog.csdn.net/milllulei/article/details/80927539
+
+https://www.cnblogs.com/angeldevil/p/3340644.html
 
 
 
