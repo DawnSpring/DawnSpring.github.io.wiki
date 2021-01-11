@@ -662,6 +662,12 @@ d)handleMessage（处理消息）和 dispatchMessage(分发消息)
 
 Message的回调方法>Handler的回调方法>Handler的默认方法
 
+# 5、总结
+1) Handler通过sendMessage()方法发送Message到MessageQueue队列
+2) 当前Thread中Looper通过调用loop()，不断取出达到触发条件的Message，通过对应target（Handler）的dispatchMessage()方法,将Message交给Handler的handleMessage()方法来处理。
+3) 一个线程对应一个Looper，一个Looper对应一个MessageQueue，一个MessageQueue可以对用多个Message。但是一个Message只能让一个handler来处理（就是Message中target所指定的handler）。
+
+
 
 参考：
 
