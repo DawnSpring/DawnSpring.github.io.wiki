@@ -339,7 +339,122 @@ Message next() {
 }
 ```
 _next()方法中,做了异步Message消息的判断,特殊的是这个Message没有设置target，即msg.target为null_
-b)
+
+b)核心的enqueueMessage()方法
+```
+boolean enqueueMessage(Message msg, long when) {
+    // 每一个普通Message必须有一个target-handler
+    if (msg.target == null) {
+        throw new IllegalArgumentException("Message must have a target.");
+    }
+    //已在使用状态
+    if (msg.isInUse()) {
+        throw new IllegalStateException(msg + " This message is already in use.");
+    }
+    synchronized (this) {
+        //消息在退出状态->被回收到消息池
+        if (mQuitting) {  
+            msg.recycle();
+            return false;
+        }
+        //标记使用状态,记录执行时间
+        msg.markInUse();
+        msg.when = when;
+        Message p = mMessages;
+        boolean needWake;
+        //p为null代表MessageQueue没有消息或者msg的触发时间是队列中最早的
+        if (p == null || when == 0 || when < p.when) {
+            msg.next = p;
+            mMessages = msg;
+            needWake = mBlocked; //当阻塞时需要唤醒
+        } else {
+            //将消息按时间顺序插入到MessageQueue。
+            needWake = mBlocked && p.target == null && msg.isAsynchronous();
+            Message prev;
+            for (;;) {
+                prev = p;
+                p = p.next;
+                if (p == null || when < p.when) {
+                    break;
+                }
+                if (needWake && p.isAsynchronous()) {
+                    needWake = false;
+                }
+            }
+            msg.next = p;
+            prev.next = msg;
+        }
+        if (needWake) {
+            nativeWake(mPtr);
+        }
+    }
+    return true;
+}
+```
+C) removeMessages()和removeCallbacksAndMessages()方法
+```
+void removeMessages(Handler h, int what, Object object) {
+    if (h == null) {
+        return;
+    }
+    synchronized (this) {
+        Message p = mMessages;
+        //从消息队列的头部开始，移除所有符合条件的消息
+        while (p != null && p.target == h && p.what == what
+               && (object == null || p.obj == object)) {
+            Message n = p.next;
+            mMessages = n;
+            p.recycleUnchecked();
+            p = n;
+        }
+        //移除剩余的符合要求的消息
+        while (p != null) {
+            Message n = p.next;
+            if (n != null) {
+                if (n.target == h && n.what == what
+                    && (object == null || n.obj == object)) {
+                    Message nn = n.next;
+                    n.recycleUnchecked();
+                    p.next = nn;
+                    continue;
+                }
+            }
+            p = n;
+        }
+    }
+}
+ 
+ 
+ 
+void removeCallbacksAndMessages(Handler h, Object object) {
+        if (h == null) {
+            return;
+        }
+        synchronized (this) {
+            Message p = mMessages;
+            while (p != null && p.target == h
+                    && (object == null || p.obj == object)) {
+                Message n = p.next;
+                mMessages = n;
+                p.recycleUnchecked();
+                p = n;
+            }
+            while (p != null) {
+                Message n = p.next;
+                if (n != null) {
+                    if (n.target == h && (object == null || n.obj == object)) {
+                        Message nn = n.next;
+                        n.recycleUnchecked();
+                        p.next = nn;
+                        continue;
+                    }
+                }
+                p = n;
+            }
+        }
+}
+```
+
 
 
 
