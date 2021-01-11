@@ -685,6 +685,15 @@ https://www.cnblogs.com/angeldevil/p/3340644.html
 
 (IdleHandler)
 
+# 6、备注：
+```
+override fun onDestroy() {
+   super.onDestroy()
+   handler.removeMessages(123)
+}
+```
+退出页面时记得removeMessages，否则会报错This message is already in use
+
 
 
 
