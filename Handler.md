@@ -1,4 +1,4 @@
-参考：
+参考（转自）：
 https://blog.csdn.net/qq_37321098/article/details/81535449
 https://blog.csdn.net/androidsj/article/details/79865091
 # 1. handler用法
@@ -391,6 +391,7 @@ boolean enqueueMessage(Message msg, long when) {
     return true;
 }
 ```
+队列中的Message触发时间是有先后顺序的。当消息加入消息队列时，会从队列头开始遍历，直到找到消息应该插入的合适位置，以保证所有消息的时间顺序(内部遍历队列中Message，找到when比当前Message的when大的Message，将Message插入到该Message之前，如果没找到则将Message插入到队列最后)。一般是当前队列为空的情况下，next那边会进入睡眠，需要的时候MessageQueue这边会唤醒next方法。
 C) removeMessages()和removeCallbacksAndMessages()方法
 ```
 void removeMessages(Handler h, int what, Object object) {
@@ -454,7 +455,157 @@ void removeCallbacksAndMessages(Handler h, Object object) {
         }
 }
 ```
+# 4、Handler
+a)构造函数
+```
+public class Handler {
+ 
+   
+   final Looper mLooper;          
+   final MessageQueue mQueue;   
+   final Callback mCallback;    //回调
+   final boolean mAsynchronous;  //是否异步消息
+   IMessenger mMessenger;
+ 
+  public interface Callback {
+     //如果不需要进一步的处理，则返回True
+     public boolean handleMessage(Message msg);
+  }
+ 
+  //有参构造
+  public Handler(Looper looper) {
+    this(looper, null, false);
+  }
+ 
+    //有参构造
+  public Handler(Looper looper, Callback callback, boolean async) {
+    mLooper = looper;
+    mQueue = looper.mQueue;
+    mCallback = callback;
+    mAsynchronous = async;
+  }
+ 
+  public Handler(Callback callback, boolean async) {
+    //匿名类、内部类或本地类都必须申明为static，否则会警告可能出现内存泄露
+    if (FIND_POTENTIAL_LEAKS) {
+        final Class<? extends Handler> klass = getClass();
+        if ((klass.isAnonymousClass() || klass.isMemberClass() || klass.isLocalClass()) &&
+                (klass.getModifiers() & Modifier.STATIC) == 0) {
+            Log.w(TAG, "The following Handler class should be static or leaks might occur: " +
+                klass.getCanonicalName());
+        }
+    }
+    //从Looper类中的(ThreadLocal)获取Looper对象
+    mLooper = Looper.myLooper();  
+    if (mLooper == null) {
+        throw new RuntimeException("");
+    }
+    mQueue = mLooper.mQueue; //Looper取出消息队列
+    mCallback = callback;  //回调
+    mAsynchronous = async; //设置消息是否为异步处理方式
+}
+```
 
+b)消息的发送
+```
+1.post--->调用sendMessageDelayed
+public final boolean post(Runnable r){
+        return  sendMessageDelayed(getPostMessage(r), 0);
+}
+ 
+2.postAtTime--->调用sendMessageAtTime
+public final boolean postAtTime(Runnable r, long uptimeMillis){
+       return sendMessageAtTime(getPostMessage(r), uptimeMillis);
+}
+ 
+3.postAtTime--->调用sendMessageAtTime
+public final boolean postAtTime(Runnable r, Object token, long uptimeMillis){
+        return sendMessageAtTime(getPostMessage(r, token), uptimeMillis);
+}
+ 
+4.postDelayed--->调用sendMessageDelayed
+public final boolean postDelayed(Runnable r, long delayMillis){
+        return sendMessageDelayed(getPostMessage(r), delayMillis);
+}
+ 
+5.postAtFrontOfQueue--->调用sendMessageAtFrontOfQueue
+public final boolean postAtFrontOfQueue(Runnable r){
+        return sendMessageAtFrontOfQueue(getPostMessage(r));
+}
+ 
+6.sendMessage--->调用sendMessageDelayed
+public final boolean sendMessage(Message msg){
+        return sendMessageDelayed(msg, 0);
+}
+ 
+7.sendEmptyMessage--->调用sendEmptyMessageDelayed
+public final boolean sendEmptyMessage(int what){
+        return sendEmptyMessageDelayed(what, 0);
+}
+ 
+8.sendEmptyMessageDelayed--->调用sendMessageDelayed
+public final boolean sendEmptyMessageDelayed(int what, long delayMillis) {
+        Message msg = Message.obtain();
+        msg.what = what;
+        return sendMessageDelayed(msg, delayMillis);
+}
+ 
+ 
+9.sendEmptyMessageAtTime--->调用sendMessageAtTime
+public final boolean sendEmptyMessageAtTime(int what, long uptimeMillis) {
+        Message msg = Message.obtain();
+        msg.what = what;
+        return sendMessageAtTime(msg, uptimeMillis);
+}
+ 
+10.sendMessageDelayed--->调用sendMessageAtTime
+public final boolean sendMessageDelayed(Message msg, long delayMillis){
+        if (delayMillis < 0) {
+            delayMillis = 0;
+        }
+        return sendMessageAtTime(msg, SystemClock.uptimeMillis() + delayMillis);
+}
+ 
+11.sendMessageAtTime--->调用enqueueMessage
+public boolean sendMessageAtTime(Message msg, long uptimeMillis) {
+        MessageQueue queue = mQueue;
+        if (queue == null) {
+            RuntimeException e = new RuntimeException(
+                    this + " sendMessageAtTime() called with no mQueue");
+            Log.w("Looper", e.getMessage(), e);
+            return false;
+        }
+        return enqueueMessage(queue, msg, uptimeMillis);
+}
+ 
+12.sendMessageAtFrontOfQueue--->调用enqueueMessage
+//FIXME 该方法通过设置消息的触发时间为0，从而使Message加入到消息队列的队头
+public final boolean sendMessageAtFrontOfQueue(Message msg) {
+        MessageQueue queue = mQueue;
+        if (queue == null) {
+            RuntimeException e = new RuntimeException(
+                this + " sendMessageAtTime() called with no mQueue");
+            Log.w("Looper", e.getMessage(), e);
+            return false;
+        }
+        return enqueueMessage(queue, msg, 0);
+}
+ 
+13.enqueueMessage调用MessageQueue中的enqueueMessage
+private boolean enqueueMessage(MessageQueue queue, Message msg, long uptimeMillis) {
+        msg.target = this;
+        if (mAsynchronous) {
+            msg.setAsynchronous(true);
+        }
+        //uptimeMillis为系统当前的运行时间
+        return queue.enqueueMessage(msg, uptimeMillis);
+}
+```
+```
+if (mAsynchronous) {
+     msg.setAsynchronous(true);
+
+```
 
 
 
