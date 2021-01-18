@@ -102,6 +102,16 @@ android:toXDelta="80%p",表示父层View的80%,是以它父层View为参照的�
     android:pivotY="50%"
 />
 ```
+使用动画xml：
+```
+   //补间动画
+   var animation = AnimationUtils.loadAnimation(activity, R.anim.translate_test)
+   //动画执行完毕后是否停在结束时的角度上！！！
+   animation.fillAfter = true;
+   iv_frame_anim.startAnimation(animation)
+```
+
+
 
 
 
