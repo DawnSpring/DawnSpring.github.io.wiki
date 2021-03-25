@@ -1,4 +1,5 @@
 # 1、利用分片操作，实现一个 trim() 函数，该函数的功能是去除 字符串首尾 的所有空格，字符串中间的空格保留。如：' Hello World ' 处理成 'Hello World'。
+https://web.shanbay.com/codetime/home/courses/burubg/chapters
 上代码：
 ```
 def trim(s):
