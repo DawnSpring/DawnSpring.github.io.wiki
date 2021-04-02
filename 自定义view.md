@@ -114,3 +114,54 @@ arrays.xml文件：
 
 </resources>
 ```
+```
+    <com.example.myapplication.VHSeekBar
+        android:id="@+id/mopi_progress"
+        android:layout_height="20dp"
+        android:layout_width="250dp"
+        android:max="100"
+        android:maxHeight="3dp"
+        android:minHeight="3dp"
+        android:progress="50"
+        app:layout_constraintLeft_toLeftOf="parent"
+        app:layout_constraintRight_toRightOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/tv_1"
+        android:layout_marginTop="80dp"
+        android:progressDrawable="@drawable/sv_seek_progress_bg"
+        android:thumb="@drawable/seekbar_thumb_white_15_10"
+        app:VHSeekBarType="HorizontalNormalType"/>
+```
+```
+sv_seek_progress_bg.xml
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <shape>
+            <corners android:radius="3dp" />
+            <solid android:color="#4c616161" />
+        </shape>
+    </item>
+
+    <item android:id="@android:id/progress">
+        <clip
+            android:clipOrientation="horizontal"
+            android:gravity="left">
+            <shape>
+                <corners android:radius="3dp" />
+                <gradient
+                    android:startColor="#FF0AA6"
+                    android:endColor="#0DFCFF" />
+            </shape>
+        </clip>
+    </item>
+</layer-list>
+```
+```
+seekbar_thumb_white_15_10.xml
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#FFFFFF"/>
+    <size android:width="14dp" android:height="14dp"/>
+    <corners android:radius="7dp"/>
+</shape>
+```
